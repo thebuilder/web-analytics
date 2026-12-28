@@ -43,7 +43,7 @@ public sealed class AnalyticsDocumentRouteService(
         string? currentCulture,
         CancellationToken cancellationToken)
     {
-        var content = contentService.GetById(documentId);
+        var content = contentService.GetByKey(documentId);
         if (content is null) return [];
 
         var rootConnections = FindRootConnections(content);

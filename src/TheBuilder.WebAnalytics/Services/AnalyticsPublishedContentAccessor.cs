@@ -43,8 +43,8 @@ public sealed class UmbracoAnalyticsPublishedContentAccessor(
         if (content is null) return null;
 
         var routes = new List<AnalyticsPublishedRoute>();
-        var cultures = AnalyticsPublishedCultures.Resolve(content.Cultures.Keys, currentCulture);
-        var alternateUrls = publishedUrlProvider.GetOtherUrls(content.Id)
+        var cultures = AnalyticsPublishedCultures.Resolve(content.GetCultures().Keys, currentCulture);
+        var alternateUrls = publishedUrlProvider.GetOtherUrls(content.GetId())
             .Where(url => url.Url is not null)
             .Select(url => (url.Culture, url.Url!.ToString()))
             .ToArray();
@@ -75,7 +75,7 @@ public sealed class UmbracoAnalyticsPublishedContentAccessor(
         var content = await publishedContent.GetByIdAsync(documentId);
         if (content is null) return null;
 
-        var cultures = content.Cultures.Count == 0 ? [string.Empty] : content.Cultures.Keys;
+        var cultures = content.GetCultures().Count == 0 ? [string.Empty] : content.GetCultures().Keys;
         foreach (var culture in cultures)
         {
             cancellationToken.ThrowIfCancellationRequested();
