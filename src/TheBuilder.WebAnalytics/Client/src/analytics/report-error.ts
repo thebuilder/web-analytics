@@ -12,8 +12,6 @@ export function reportErrorMessage(error: unknown): string {
       return "This query or reporting dimension is not supported by the selected analytics provider.";
     case "upstream_timeout":
       return "The analytics provider did not respond in time. Try again.";
-    case "report_capacity":
-      return "Analytics is busy. Try again shortly.";
     case "upstream_transport":
     case "invalid_upstream_payload":
     case "upstream_unavailable":

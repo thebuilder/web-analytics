@@ -81,7 +81,29 @@ public sealed class VercelAnalyticsClientTests
         await client.CountAsync(connection, query, CancellationToken.None);
 
         Assert.Contains(
-            "filter=requestPath eq '/news' or startswith(requestPath, '/news/')",
+            "filter=(requestPath eq '/news' or startswith(requestPath, '/news/'))",
+            Uri.UnescapeDataString(handler.Request!.RequestUri!.Query));
+    }
+
+    [Fact]
+    public async Task Other_filters_apply_to_the_page_and_its_child_pages()
+    {
+        var handler = new RecordingHandler("""{"data":{"pageviews":42,"visitors":31}}""");
+        var client = CreateClient(handler);
+        var connection = CreateConnection();
+        var query = new AnalyticsQuery(
+            connection.Key,
+            new DateOnly(2026, 7, 1),
+            new DateOnly(2026, 7, 15),
+            AnalyticsInterval.Day,
+            "/news",
+            IncludeChildPaths: true,
+            Filters: [new AnalyticsFilter(AnalyticsDimension.Country, "DK")]);
+
+        await client.CountAsync(connection, query, CancellationToken.None);
+
+        Assert.EndsWith(
+            "filter=(requestPath eq '/news' or startswith(requestPath, '/news/')) and country eq 'DK'",
             Uri.UnescapeDataString(handler.Request!.RequestUri!.Query));
     }
 
