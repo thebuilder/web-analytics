@@ -17,7 +17,6 @@ internal static class WebAnalyticsProblemCodes
     public const string InvalidQuery = "invalid_query";
     public const string InvalidUpstreamPayload = "invalid_upstream_payload";
     public const string PlanLimit = "plan_limit";
-    public const string ReportCapacity = "report_capacity";
     public const string UpstreamTimeout = "upstream_timeout";
     public const string UpstreamTransport = "upstream_transport";
     public const string UpstreamUnavailable = "upstream_unavailable";
@@ -45,10 +44,6 @@ internal static class WebAnalyticsProblemFactory
     public static WebAnalyticsProblemDefinition? FromException(Exception exception) => exception switch
     {
         AnalyticsProviderApiException apiException => FromProviderStatus(apiException.Provider, apiException.StatusCode),
-        AnalyticsReportCapacityException => new(
-            StatusCodes.Status503ServiceUnavailable,
-            WebAnalyticsProblemCodes.ReportCapacity,
-            "The analytics report service is busy. Try again shortly."),
         TaskCanceledException => new(
             StatusCodes.Status504GatewayTimeout,
             WebAnalyticsProblemCodes.UpstreamTimeout,

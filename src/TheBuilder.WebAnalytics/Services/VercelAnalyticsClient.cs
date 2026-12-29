@@ -310,8 +310,9 @@ public sealed class VercelAnalyticsClient(
         {
             var path = EscapeODataString(query.RequestPath);
             var childPathPrefix = query.RequestPath == "/" ? "/" : $"{path}/";
+            // Parenthesized because AddFilter appends "and" clauses, and "and" binds tighter than "or".
             parameters["filter"] = query.IncludeChildPaths
-                ? $"requestPath eq '{path}' or startswith(requestPath, '{childPathPrefix}')"
+                ? $"(requestPath eq '{path}' or startswith(requestPath, '{childPathPrefix}'))"
                 : $"requestPath eq '{path}'";
         }
         foreach (var filter in query.Filters?.Where(filter => filter.Dimension != AnalyticsDimension.EventName) ?? [])

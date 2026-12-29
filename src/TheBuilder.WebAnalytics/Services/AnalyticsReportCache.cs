@@ -2,26 +2,26 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace TheBuilder.WebAnalytics.Services;
 
+/// <summary>
+/// Caches reports and lets identical requests share one operation. It does not limit how many run at
+/// once: <see cref="AnalyticsProviderRequestGate"/> queues the calls to the provider.
+/// </summary>
 public sealed class AnalyticsReportCache : IDisposable
 {
     internal const int DefaultMaximumEntries = 500;
-    internal const int DefaultMaximumConcurrentRequests = 8;
 
     private readonly MemoryCache _cache;
-    private readonly SemaphoreSlim _concurrency;
     private readonly Dictionary<string, InflightOperation> _inflight = [];
     private readonly object _inflightLock = new();
     public AnalyticsReportCache()
-        : this(DefaultMaximumEntries, DefaultMaximumConcurrentRequests)
+        : this(DefaultMaximumEntries)
     {
     }
 
-    internal AnalyticsReportCache(int maximumEntries, int maximumConcurrentRequests)
+    internal AnalyticsReportCache(int maximumEntries)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumEntries);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumConcurrentRequests);
         _cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = maximumEntries });
-        _concurrency = new SemaphoreSlim(maximumConcurrentRequests, maximumConcurrentRequests);
     }
 
     public async Task<T> GetOrCreateAsync<T>(
@@ -35,7 +35,7 @@ public sealed class AnalyticsReportCache : IDisposable
 
         if (duration <= TimeSpan.Zero)
         {
-            return await RunBoundedAsync(() => factory(cancellationToken));
+            return await factory(cancellationToken);
         }
 
         if (_cache.TryGetValue(key, out T? cached))
@@ -84,7 +84,7 @@ public sealed class AnalyticsReportCache : IDisposable
             }
             catch (OperationCanceledException) when (cancellingOperation.CancellationRequested)
             {
-                // A cancelled operation must release its concurrency slot before this retry starts.
+                // The cancelled operation has to leave the in-flight list before this retry starts.
             }
 
             return await GetOrCreateAsync(key, duration, factory, cancellationToken);
@@ -101,11 +101,7 @@ public sealed class AnalyticsReportCache : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        _cache.Dispose();
-        _concurrency.Dispose();
-    }
+    public void Dispose() => _cache.Dispose();
 
     private async Task<object?> CreateAsync<T>(
         string key,
@@ -115,7 +111,7 @@ public sealed class AnalyticsReportCache : IDisposable
     {
         try
         {
-            var value = await RunBoundedAsync(() => factory(operation.Cancellation.Token));
+            var value = await factory(operation.Cancellation.Token);
             _cache.Set(key, value, new MemoryCacheEntryOptions
             {
                 AbsoluteExpirationRelativeToNow = duration,
@@ -135,23 +131,6 @@ public sealed class AnalyticsReportCache : IDisposable
                 operation.IsCompleted = true;
                 DisposeCancellationIfUnused(operation);
             }
-        }
-    }
-
-    private async Task<T> RunBoundedAsync<T>(Func<Task<T>> factory)
-    {
-        if (!await _concurrency.WaitAsync(TimeSpan.Zero))
-        {
-            throw new AnalyticsReportCapacityException();
-        }
-
-        try
-        {
-            return await factory();
-        }
-        finally
-        {
-            _concurrency.Release();
         }
     }
 
@@ -222,8 +201,4 @@ public sealed class AnalyticsReportCache : IDisposable
         public bool CancellationInProgress { get; set; }
         public bool CancellationDisposed { get; set; }
     }
-}
-
-public sealed class AnalyticsReportCapacityException : Exception
-{
 }

@@ -9,7 +9,7 @@ public sealed class AnalyticsReportCacheTests
     [Fact]
     public async Task Identical_inflight_requests_share_one_factory_and_result()
     {
-        using var cache = new AnalyticsReportCache(maximumEntries: 10, maximumConcurrentRequests: 1);
+        using var cache = new AnalyticsReportCache(maximumEntries: 10);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
@@ -32,9 +32,9 @@ public sealed class AnalyticsReportCacheTests
     }
 
     [Fact]
-    public async Task Different_inflight_keys_use_independent_capacity_slots()
+    public async Task Different_inflight_keys_run_independently()
     {
-        using var cache = new AnalyticsReportCache(maximumEntries: 10, maximumConcurrentRequests: 2);
+        using var cache = new AnalyticsReportCache(maximumEntries: 10);
         var bothStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
@@ -64,7 +64,7 @@ public sealed class AnalyticsReportCacheTests
     [Fact]
     public async Task Cancelling_one_waiter_does_not_cancel_the_shared_operation()
     {
-        using var cache = new AnalyticsReportCache(maximumEntries: 10, maximumConcurrentRequests: 1);
+        using var cache = new AnalyticsReportCache(maximumEntries: 10);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken operationCancellationToken = default;
@@ -92,7 +92,7 @@ public sealed class AnalyticsReportCacheTests
     [Fact]
     public async Task Cancelling_all_waiters_allows_an_immediate_same_key_retry_and_preserves_retry_cancellation()
     {
-        using var cache = new AnalyticsReportCache(maximumEntries: 10, maximumConcurrentRequests: 1);
+        using var cache = new AnalyticsReportCache(maximumEntries: 10);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var operationCancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseCancelledOperation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -139,7 +139,7 @@ public sealed class AnalyticsReportCacheTests
     [Fact]
     public async Task Last_waiter_cancellation_at_operation_completion_never_uses_a_disposed_token_source()
     {
-        using var cache = new AnalyticsReportCache(maximumEntries: 300, maximumConcurrentRequests: 1);
+        using var cache = new AnalyticsReportCache(maximumEntries: 300);
 
         for (var iteration = 0; iteration < 250; iteration++)
         {
@@ -177,7 +177,7 @@ public sealed class AnalyticsReportCacheTests
             Assert.True(
                 exception is null or OperationCanceledException,
                 $"Expected success or caller cancellation, but received {exception?.GetType().Name}: {exception?.Message}");
-            // Cross the cache boundary so the concurrency lease is released before the next iteration starts.
+            // Cross the cache boundary so the operation has left the in-flight list before the next iteration starts.
             await cache.GetOrCreateAsync(
                 key,
                 TimeSpan.FromMinutes(1),
@@ -201,7 +201,7 @@ public sealed class AnalyticsReportCacheTests
     [Fact]
     public async Task Failed_operations_are_removed_before_a_later_retry()
     {
-        using var cache = new AnalyticsReportCache(maximumEntries: 10, maximumConcurrentRequests: 1);
+        using var cache = new AnalyticsReportCache(maximumEntries: 10);
         var calls = 0;
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => cache.GetOrCreateAsync("summary", TimeSpan.FromMinutes(1), _ =>
@@ -219,33 +219,33 @@ public sealed class AnalyticsReportCacheTests
     }
 
     [Fact]
-    public async Task Requests_beyond_concurrent_capacity_are_rejected_without_queueing()
+    public async Task Three_dashboards_opened_together_all_get_their_reports()
     {
-        using var cache = new AnalyticsReportCache(maximumEntries: 10, maximumConcurrentRequests: 1);
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var first = cache.GetOrCreateAsync("first", TimeSpan.FromMinutes(1), async cancellationToken =>
-        {
-            started.SetResult();
-            await release.Task.WaitAsync(cancellationToken);
-            return "first";
-        }, CancellationToken.None);
+        // A dashboard loads four reports at a time.
+        using var cache = new AnalyticsReportCache();
+        var allStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = 0;
 
-        await started.Task;
-        await Assert.ThrowsAsync<AnalyticsReportCapacityException>(() =>
-            cache.GetOrCreateAsync("second", TimeSpan.FromMinutes(1), _ => Task.FromResult("second"), CancellationToken.None));
+        var reports = Enumerable.Range(0, 12)
+            .Select(report => cache.GetOrCreateAsync($"report-{report}", TimeSpan.FromMinutes(1), async cancellationToken =>
+            {
+                if (Interlocked.Increment(ref started) == 12)
+                {
+                    allStarted.SetResult();
+                }
 
-        release.SetResult();
-        Assert.Equal("first", await first);
-        Assert.Equal(
-            "second",
-            await cache.GetOrCreateAsync("second", TimeSpan.FromMinutes(1), _ => Task.FromResult("second"), CancellationToken.None));
+                await allStarted.Task.WaitAsync(CoordinationTimeout, cancellationToken);
+                return report;
+            }, CancellationToken.None))
+            .ToArray();
+
+        Assert.Equal(Enumerable.Range(0, 12), await Task.WhenAll(reports));
     }
 
     [Fact]
     public async Task Cache_evicts_entries_beyond_its_size_limit()
     {
-        using var cache = new AnalyticsReportCache(maximumEntries: 1, maximumConcurrentRequests: 1);
+        using var cache = new AnalyticsReportCache(maximumEntries: 1);
         var calls = 0;
 
         Task<int> GetValue(string key) => cache.GetOrCreateAsync(key, TimeSpan.FromMinutes(1), _ =>
