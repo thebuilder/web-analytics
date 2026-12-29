@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Internal;
 using Moq;
 using TheBuilder.WebAnalytics.Configuration;
 using TheBuilder.WebAnalytics.Models;
@@ -37,6 +38,46 @@ public sealed class AnalyticsConnectionNameServiceTests
         var result = await service.GetDisplayNameAsync(connection, CancellationToken.None);
 
         Assert.Equal("project", result);
+    }
+
+    [Fact]
+    public async Task A_failed_lookup_is_not_repeated_for_a_minute()
+    {
+        var clock = new TestClock();
+        var client = new Mock<IAnalyticsProviderClient>(MockBehavior.Strict);
+        var connection = CreateConnection();
+        client.SetupSequence(item => item.GetDisplayNameAsync(connection, It.IsAny<CancellationToken>()))
+            // What a provider that hangs ends in: the HTTP client's timeout.
+            .ThrowsAsync(new TaskCanceledException("timed out"))
+            .ReturnsAsync("health-platform");
+        var service = CreateService(client.Object, clock);
+
+        Assert.Equal("project", await service.GetDisplayNameAsync(connection, CancellationToken.None));
+        clock.UtcNow += TimeSpan.FromSeconds(59);
+        Assert.Equal("project", await service.GetDisplayNameAsync(connection, CancellationToken.None));
+        clock.UtcNow += TimeSpan.FromSeconds(2);
+        Assert.Equal("health-platform", await service.GetDisplayNameAsync(connection, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_dashboard_that_was_closed_says_nothing_about_the_provider()
+    {
+        using var closed = new CancellationTokenSource();
+        var client = new Mock<IAnalyticsProviderClient>(MockBehavior.Strict);
+        var connection = CreateConnection();
+        client.Setup(item => item.GetDisplayNameAsync(connection, closed.Token))
+            .Returns(async () =>
+            {
+                await closed.CancelAsync();
+                throw new OperationCanceledException(closed.Token);
+            });
+        client.Setup(item => item.GetDisplayNameAsync(connection, CancellationToken.None))
+            .ReturnsAsync("health-platform");
+        var service = CreateService(client.Object);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetDisplayNameAsync(connection, closed.Token));
+
+        Assert.Equal("health-platform", await service.GetDisplayNameAsync(connection, CancellationToken.None));
     }
 
     [Fact]
@@ -88,6 +129,11 @@ public sealed class AnalyticsConnectionNameServiceTests
         new HashSet<Guid>(),
         new HashSet<string>());
 
-    private static AnalyticsConnectionNameService CreateService(IAnalyticsProviderClient client) =>
-        new(new TestAnalyticsProviderClientResolver(client), new MemoryCache(new MemoryCacheOptions()));
+    private static AnalyticsConnectionNameService CreateService(IAnalyticsProviderClient client, TestClock? clock = null) =>
+        new(new TestAnalyticsProviderClientResolver(client), new MemoryCache(new MemoryCacheOptions { Clock = clock }));
+
+    private sealed class TestClock : ISystemClock
+    {
+        public DateTimeOffset UtcNow { get; set; } = DateTimeOffset.UnixEpoch;
+    }
 }

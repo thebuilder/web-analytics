@@ -17,6 +17,10 @@ public sealed class AnalyticsConnectionNameService(
 {
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
 
+    // Short, so the name comes back soon after the provider does, but long enough that a provider that
+    // hangs does not hold up every dashboard load for its full timeout.
+    private static readonly TimeSpan FailureCacheDuration = TimeSpan.FromMinutes(1);
+
     public async Task<string> GetDisplayNameAsync(
         AnalyticsConnection connection,
         CancellationToken cancellationToken)
@@ -43,23 +47,14 @@ public sealed class AnalyticsConnectionNameService(
                 return await clients.Get(connection).GetDisplayNameAsync(connection, cancellationToken);
             }) ?? fallback;
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (IsLookupFailure(exception) && !cancellationToken.IsCancellationRequested)
         {
-            return fallback;
-        }
-        catch (AnalyticsProviderApiException)
-        {
-            return fallback;
-        }
-        catch (HttpRequestException)
-        {
-            return fallback;
-        }
-        catch (JsonException)
-        {
-            return fallback;
+            return cache.Set(cacheKey, fallback, FailureCacheDuration);
         }
     }
+
+    private static bool IsLookupFailure(Exception exception) =>
+        exception is OperationCanceledException or AnalyticsProviderApiException or HttpRequestException or JsonException;
 
     private static string FirstNonEmpty(params string[] values) =>
         values.First(value => !string.IsNullOrWhiteSpace(value));

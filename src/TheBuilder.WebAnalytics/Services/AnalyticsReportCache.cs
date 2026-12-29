@@ -127,78 +127,34 @@ public sealed class AnalyticsReportCache : IDisposable
                 {
                     _inflight.Remove(key);
                 }
-
-                operation.IsCompleted = true;
-                DisposeCancellationIfUnused(operation);
             }
         }
     }
 
     private void ReleaseWaiter(InflightOperation operation)
     {
-        var cancelOperation = false;
         lock (_inflightLock)
         {
             operation.Waiters--;
-            if (operation.Waiters != 0)
+            if (operation.Waiters != 0 || operation.Task!.Value.IsCompleted)
             {
                 return;
             }
 
-            if (operation.IsCompleted)
-            {
-                DisposeCancellationIfUnused(operation);
-            }
-            else if (!operation.CancellationRequested)
-            {
-                operation.CancellationRequested = true;
-                operation.CancellationInProgress = true;
-                cancelOperation = true;
-            }
+            operation.CancellationRequested = true;
         }
 
-        if (!cancelOperation)
-        {
-            return;
-        }
-
-        try
-        {
-            operation.Cancellation.Cancel();
-        }
-        finally
-        {
-            lock (_inflightLock)
-            {
-                operation.CancellationInProgress = false;
-                DisposeCancellationIfUnused(operation);
-            }
-        }
-    }
-
-    private static void DisposeCancellationIfUnused(InflightOperation operation)
-    {
-        if (!operation.IsCompleted ||
-            operation.Waiters != 0 ||
-            operation.CancellationInProgress ||
-            operation.CancellationDisposed)
-        {
-            return;
-        }
-
-        operation.Cancellation.Dispose();
-        operation.CancellationDisposed = true;
+        // Outside the lock, because the cancelled operation may finish on this thread.
+        operation.Cancellation.Cancel();
     }
 
     private sealed class InflightOperation(Type valueType)
     {
         public Type ValueType { get; } = valueType;
+        // Never disposed: it has no timer or wait handle, so there is nothing to release.
         public CancellationTokenSource Cancellation { get; } = new();
         public Lazy<Task<object?>>? Task { get; set; }
         public int Waiters { get; set; }
-        public bool IsCompleted { get; set; }
         public bool CancellationRequested { get; set; }
-        public bool CancellationInProgress { get; set; }
-        public bool CancellationDisposed { get; set; }
     }
 }
