@@ -9,6 +9,7 @@ import { loadUmbracoPackages } from "@thebuilder/umbraco-docs";
 import {
   EcosystemSection,
   InstallCommand,
+  LandingFooter,
   LandingHero,
   LandingRoot,
 } from "@thebuilder/umbraco-docs/astro";
@@ -26,8 +27,6 @@ const ecosystemPackages = await loadUmbracoPackages();
 
 const { config } = data;
 
-const repoUrl = webAnalyticsPackage.links.github;
-const nugetUrl = webAnalyticsPackage.links.nuget;
 const marketplaceUrl = webAnalyticsPackage.links.marketplace;
 const installCommand = "dotnet add package TheBuilder.WebAnalytics";
 
@@ -122,11 +121,11 @@ const steps = [
       accent="right inside Umbraco."
       description="Web Analytics reads the traffic your site already sends to Vercel or Plausible and reports it in the backoffice. Editors see the site-wide numbers and how the page they're editing is doing, without leaving Umbraco."
       compatibility={webAnalyticsPackage.compatibility}
+      github={webAnalyticsPackage.links.github}
     >
       <HeroParticles slot="background" logo="/logo-mark.svg" />
       <Fragment slot="actions">
         <a class="button button--primary" href="/quickstart">Get started</a>
-        <a class="button button--secondary" href={repoUrl} rel="noopener">View on GitHub</a>
       </Fragment>
       <InstallCommand slot="install" command={installCommand} />
       <div class="shell">
@@ -299,23 +298,7 @@ const steps = [
   </LandingRoot>
 
   {/* Footer */}
-  <footer class="home-footer" slot="footer">
-    <div class="shell home-footer__inner">
-      <div class="home-footer__brand">
-        <span class="home-footer__name">{config.title}</span>
-        <span class="home-footer__meta">
-          MIT licensed · built by{" "}
-          <a href="https://github.com/thebuilder" rel="noopener">thebuilder</a>
-        </span>
-      </div>
-      <nav class="home-footer__nav" aria-label="Footer">
-        <a href="/overview">Docs</a>
-        <a href={repoUrl} rel="noopener">GitHub</a>
-        <a href={nugetUrl} rel="noopener">NuGet</a>
-        <a href={marketplaceUrl} rel="noopener">Marketplace</a>
-      </nav>
-    </div>
-  </footer>
+  <LandingFooter slot="footer" package={webAnalyticsPackage} />
 </PageLayout>
 
 <script>
