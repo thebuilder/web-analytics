@@ -38,9 +38,9 @@ const tileBg = `<svg width="${TILE}" height="${TILE}" viewBox="0 0 ${TILE} ${TIL
       <stop offset="0" stop-color="#15152e"/><stop offset="1" stop-color="#08080f"/>
     </linearGradient>
     <radialGradient id="glow" cx="0.5" cy="0.02" r="0.9">
-      <stop offset="0" stop-color="#6d5ef7" stop-opacity="0.38"/>
-      <stop offset="0.55" stop-color="#3b82f6" stop-opacity="0.08"/>
-      <stop offset="1" stop-color="#3b82f6" stop-opacity="0"/>
+      <stop offset="0" stop-color="#8a5fdc" stop-opacity="0.38"/>
+      <stop offset="0.55" stop-color="#5468e8" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#5468e8" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="${TILE}" height="${TILE}" rx="${RADIUS}" fill="url(#bg)"/>

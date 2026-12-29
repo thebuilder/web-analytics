@@ -5,14 +5,14 @@
 
 .shell {
   width: 100%;
-  max-width: 72rem;
+  max-width: 72.5rem;
   margin-inline: auto;
-  padding-inline: 1.5rem;
+  padding-inline: 1.25rem;
 }
 
 .home {
-  /* Echoes the logo's blue -> purple -> pink for subtle gradient accents. */
-  --brand-gradient: linear-gradient(105deg, #60a5fa, #a78bfa 52%, #f472b6);
+  /* Echoes the logo's indigo -> violet -> magenta for subtle gradient accents. */
+  --brand-gradient: var(--udocs-gradient);
   /* Only sideways: the particles reach up behind the header, above this element. */
   overflow-x: clip;
 }
@@ -66,8 +66,7 @@
 .home-block { margin-top: clamp(4rem, 9vw, 7rem); }
 .home-block__head {
   max-width: 40rem;
-  margin: 0 auto 2.5rem;
-  text-align: center;
+  margin: 0 0 2.5rem;
 }
 /* A short brand-gradient line marks each section. The bar-chart motif is
    reserved for the logo, so the divider stays quiet. */
@@ -78,9 +77,6 @@
   border-radius: 999px;
   background: var(--brand-gradient);
   margin: 0 0 1.15rem;
-}
-.home-block__head .rule {
-  margin-inline: auto;
 }
 .home-block__head h2,
 .split__copy h2,
@@ -95,10 +91,6 @@
 .home-block__head p { color: var(--blume-muted-foreground); font-size: 1.05rem; line-height: 1.6; margin: 0; }
 .home-block__head a { color: var(--blume-accent); text-decoration: none; }
 .home-block__head a:hover { text-decoration: underline; }
-
-/* Avoid stacking the shared section's bottom margin with this custom page's
-   footer spacing. The component's card and heading styles remain package-owned. */
-.home .udocs-ecosystem { margin-block: clamp(4rem, 9vw, 7rem) 0; }
 
 .trust {
   margin-top: clamp(3rem, 7vw, 5rem);
@@ -226,10 +218,10 @@
   border-radius: calc(var(--blume-radius) * 1.6);
   border: 1px solid color-mix(in oklab, var(--blume-accent) 30%, var(--blume-border));
   background:
-    radial-gradient(72% 120% at 12% 0%, color-mix(in oklab, #60a5fa 16%, transparent), transparent 55%),
-    radial-gradient(72% 120% at 88% 12%, color-mix(in oklab, #f472b6 14%, transparent), transparent 55%),
+    radial-gradient(72% 120% at 12% 0%, color-mix(in oklab, var(--udocs-indigo) 16%, transparent), transparent 55%),
+    radial-gradient(72% 120% at 88% 12%, color-mix(in oklab, var(--udocs-magenta) 14%, transparent), transparent 55%),
     linear-gradient(160deg,
-      color-mix(in oklab, #a78bfa 12%, var(--blume-background)),
+      color-mix(in oklab, var(--udocs-violet) 12%, var(--blume-background)),
       var(--blume-background) 72%);
 }
 .cta__glow {
@@ -237,8 +229,8 @@
   inset: auto -10% -60% -10%;
   height: 340px;
   background:
-    radial-gradient(46% 60% at 38% 100%, color-mix(in oklab, #7c6bf7 28%, transparent), transparent 70%),
-    radial-gradient(44% 58% at 66% 100%, color-mix(in oklab, #f472b6 18%, transparent), transparent 70%);
+    radial-gradient(46% 60% at 38% 100%, color-mix(in oklab, var(--udocs-violet) 28%, transparent), transparent 70%),
+    radial-gradient(44% 58% at 66% 100%, color-mix(in oklab, var(--udocs-magenta) 18%, transparent), transparent 70%);
   pointer-events: none;
 }
 .cta h2 { position: relative; }
@@ -258,38 +250,10 @@
   justify-content: center;
 }
 
-/* ---------- Footer ---------- */
-.home-footer {
-  margin-top: clamp(4rem, 9vw, 7rem);
-  border-top: 1px solid var(--blume-border);
-  padding: 2.5rem 0;
-}
-.home-footer__inner {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-  align-items: center;
-  justify-content: space-between;
-}
-.home-footer__brand { display: flex; flex-direction: column; gap: 0.15rem; }
-.home-footer__name { font-weight: 650; font-family: var(--blume-font-display); }
-.home-footer__meta { font-size: 0.85rem; color: var(--blume-muted-foreground); }
-.home-footer__meta a { color: var(--blume-foreground); text-decoration: none; font-weight: 500; }
-.home-footer__meta a:hover { color: var(--blume-accent); text-decoration: underline; }
-.home-footer__nav { display: flex; flex-wrap: wrap; gap: 1.25rem; }
-.home-footer__nav a {
-  color: var(--blume-muted-foreground);
-  text-decoration: none;
-  font-size: 0.9rem;
-  transition: color 0.15s ease;
-}
-.home-footer__nav a:hover { color: var(--blume-foreground); }
-
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
   .features { grid-template-columns: repeat(2, 1fr); }
   .split, .steps-grid { grid-template-columns: 1fr; }
-  .split__copy { text-align: center; }
 }
 @media (max-width: 620px) {
   .providers, .features { grid-template-columns: 1fr; }
