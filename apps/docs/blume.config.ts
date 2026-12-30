@@ -2,7 +2,6 @@ import { docsTheme, packageSoftware } from "@thebuilder/umbraco-docs";
 import { pageflock } from "@thebuilder/umbraco-docs/analytics";
 import { docsHeader } from "@thebuilder/umbraco-docs/header";
 import { defineConfig } from "blume";
-import { vercel } from "blume/analytics";
 import { custom, filesystem } from "blume/sources";
 
 import { githubReleaseChangelogSource } from "./sources/github-releases";
@@ -55,7 +54,7 @@ export default defineConfig({
   },
   // The docs family's shared accent and fonts, so every package site looks alike.
   theme: { ...docsTheme },
-  analytics: [vercel(), pageflock("web-analytics-thebuilder-dk")],
+  analytics: [pageflock("web-analytics-thebuilder-dk")],
   integrations: [docsHeader()],
   agents: {
     llmsTxt: true,
