@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- logo-mark.svg redrawn for 16px: wider bars on whole pixels, and less margin. -->
+  <rect x="4" y="36" width="16" height="24" rx="4" fill="#5468e8"/>
+  <rect x="24" y="4" width="16" height="56" rx="4" fill="#9657d2"/>
+  <rect x="44" y="20" width="16" height="40" rx="4" fill="#d452a8"/>
+</svg>
